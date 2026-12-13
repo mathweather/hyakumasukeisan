@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>百マス計算</title>
+<style>
+  :root {
+    --bg: #e9b8c8;
+    --card: #d9eef9;
+    --head: #bfe0f5;
+    --line: #9fc6e2;
+    --blue: #1d6fd6;
+    --ink: #222;
+    --yellow: #f1ec9c;
+    --red: #d8323c;
+    --btn: #cfe7f6;
+    --btn-shadow: #8fb8d6;
+    --cell: min(calc((100vh - 96px) / 11), calc((62vw - 48px) / 11));
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Meiryo", system-ui, sans-serif;
+    -webkit-user-select: none; user-select: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button {
+    font-family: inherit;
+    border: none;
+    background: var(--btn);
+    color: var(--blue);
+    border-radius: 14px;
+    box-shadow: 0 4px 0 var(--btn-shadow);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button:active, button.pressed { transform: translateY(3px); box-shadow: 0 1px 0 var(--btn-shadow); }
+  .screen { display: none; min-height: 100%; }
+  .screen.show { display: flex; }
+  .hidden { display: none !important; }
+
+  /* ===== はじめの画面 ===== */
+  #home { flex-direction: column; align-items: center; padding: 20px 14px 28px; gap: 16px; }
+  .panel {
+    background: var(--card);
+    border-radius: 20px;
+    padding: 18px;
+    width: 100%;
+    max-width: 640px;
+  }
+  h1 { margin: 6px 0 0; font-size: 34px; color: var(--blue); letter-spacing: 2px; }
+  .label { font-size: 16px; color: #555; margin: 0 0 10px; }
+  .choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .choices.two { grid-template-columns: repeat(2, 1fr); }
+  .choice { font-size: 20px; padding: 14px 4px; min-height: 56px; }
+  .choice.sel { background: var(--yellow); color: #333; }
+  #startBtn { font-size: 26px; padding: 16px; width: 100%; max-width: 640px; min-height: 64px; background: #fff7a8; color: #333; }
+  .best-table { width: 100%; border-collapse: collapse; font-size: 17px; text-align: center; }
+  .best-table th, .best-table td { padding: 8px 4px; border-bottom: 1px solid var(--line); }
+  .best-table th { color: #555; font-weight: normal; font-size: 14px; }
+  .best-table td.t { color: var(--red); font-weight: bold; }
+  .row-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; width: 100%; max-width: 640px; }
+  .sub-btn { font-size: 17px; padding: 12px 18px; min-height: 48px; }
+  .tiny-btn { font-size: 13px; padding: 8px 12px; color: #777; background: #f3d6e0; box-shadow: 0 3px 0 #c99aac; }
+
+  /* ===== 問題の画面 ===== */
+  #play { flex-direction: row; align-items: center; justify-content: center; gap: 22px; padding: 12px; }
+  body.swap #play { flex-direction: row-reverse; }
+  .board-wrap { background: var(--card); border-radius: 22px; padding: 10px 14px 14px; }
+  .board-title { font-size: 15px; color: #444; margin: 0 0 6px 4px; height: 20px; }
+  .board { position: relative; }
+  table.grid { border-collapse: collapse; }
+  table.grid td {
+    width: var(--cell); height: var(--cell);
+    min-width: var(--cell);
+    border: 1px solid var(--line);
+    text-align: center; vertical-align: middle;
+    font-size: calc(var(--cell) * 0.5);
+    padding: 0;
+    background: #e6f4fc;
+    position: relative;
+    line-height: 1;
+  }
+  table.grid td.hd { background: var(--head); color: var(--blue); font-weight: bold; font-size: calc(var(--cell) * 0.55); }
+  table.grid td.corner { font-size: calc(var(--cell) * 0.6); }
+  table.grid td.hl { background: var(--yellow); }
+  table.grid td.cur { background: var(--yellow); }
+  table.grid td .q { display: block; font-size: calc(var(--cell) * 0.28); color: #666; margin-bottom: 1px; }
+  table.grid td .a { display: block; }
+  table.grid td.div .a { font-size: calc(var(--cell) * 0.42); }
+  table.grid td .typing { color: var(--blue); }
+  table.grid td .x { color: var(--red); font-weight: bold; }
+  .count {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: calc(var(--cell) * 4); color: var(--blue); font-weight: bold;
+    background: rgba(217, 238, 249, 0.85); border-radius: 8px;
+  }
+
+  .side { display: flex; flex-direction: column; gap: 14px; width: min(36vw, 420px); }
+  .times { display: flex; gap: 12px; align-items: stretch; }
+  .timebox {
+    background: #e8f5fd; border-radius: 16px; padding: 8px 14px; text-align: center;
+    box-shadow: 0 0 0 3px #e48b9a inset;
+    flex: 1;
+  }
+  .timebox .cap, .goal .cap { font-size: 14px; color: #555; }
+  .timebox .v { font-size: clamp(26px, 4.2vw, 46px); color: var(--red); font-weight: bold; font-variant-numeric: tabular-nums; }
+  .goal { flex: 1; text-align: center; padding: 8px 6px; }
+  .goal .cap { border-bottom: 2px solid #555; padding-bottom: 4px; }
+  .goal .v { font-size: clamp(24px, 3.6vw, 40px); color: #3a2b4a; font-variant-numeric: tabular-nums; margin-top: 6px; }
+  .recent { background: var(--card); border-radius: 16px; padding: 8px 12px; }
+  .recent table { width: 100%; border-collapse: collapse; font-size: 15px; text-align: center; }
+  .recent th { font-size: 12px; color: #555; font-weight: normal; border-bottom: 2px solid #555; padding: 3px; }
+  .recent td { padding: 3px; font-variant-numeric: tabular-nums; }
+  .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .keypad button { font-size: clamp(26px, 3.4vw, 38px); min-height: clamp(52px, 9vh, 72px); }
+  .keypad .wide { grid-column: span 2; font-size: clamp(22px, 3vw, 32px); }
+  .play-foot { display: flex; justify-content: space-between; gap: 8px; }
+
+  /* ===== おわりの画面 ===== */
+  #result { flex-direction: column; align-items: center; justify-content: center; padding: 20px 14px; gap: 16px; }
+  .result-card { text-align: center; }
+  .result-card .kind { font-size: 20px; color: #444; }
+  .result-card .big { font-size: 64px; color: var(--red); font-weight: bold; font-variant-numeric: tabular-nums; margin: 6px 0; }
+  .result-card .miss { font-size: 20px; }
+  .newrec { font-size: 34px; color: #e2507a; font-weight: bold; margin-top: 10px; }
+  .result-card .best { font-size: 16px; color: #555; margin-top: 8px; }
+
+  /* ===== 確認ダイアログ ===== */
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
+  .modal .box { background: #fff; border-radius: 18px; padding: 22px; max-width: 360px; width: 100%; text-align: center; }
+  .modal p { font-size: 19px; margin: 0 0 18px; }
+  .modal .btns { display: flex; gap: 12px; justify-content: center; }
+  .modal button { font-size: 18px; padding: 12px 22px; min-height: 48px; }
+  .modal .yes { background: #f6c3cf; color: #9b1c3a; box-shadow: 0 4px 0 #c98798; }
+
+  /* ===== スマホ（縦長） ===== */
+  @media (max-width: 760px), (orientation: portrait) {
+    :root { --cell: max(26px, min(calc((100vw - 34px) / 11), calc((100vh - 400px) / 11), 52px)); }
+    #play, body.swap #play { flex-direction: column; justify-content: flex-start; gap: 10px; padding: 8px; }
+    .board-wrap { padding: 6px 6px 8px; border-radius: 16px; }
+    .board-title { font-size: 13px; height: 18px; }
+    .side { width: 100%; max-width: calc(var(--cell) * 11 + 14px); gap: 8px; }
+    .times { gap: 8px; }
+    .timebox { padding: 4px 8px; }
+    .timebox .v { font-size: 28px; }
+    .goal { padding: 2px 4px; }
+    .goal .v { font-size: 24px; margin-top: 2px; }
+    .timebox .cap, .goal .cap { font-size: 12px; }
+    .keypad { gap: 8px; }
+    .keypad button { font-size: 26px; min-height: 50px; }
+    .keypad .wide { font-size: 22px; }
+    .recent { order: 5; }
+    #swapBtn { display: none; }
+    .choice { font-size: 18px; }
+    .choices { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<!-- はじめの画面 -->
+<section id="home" class="screen show">
+  <h1>百マス計算</h1>
+
+  <div class="panel">
+    <p class="label">しゅるい</p>
+    <div class="choices" id="opChoices">
+      <button class="choice" data-op="add">たしざん</button>
+      <button class="choice" data-op="sub">ひきざん</button>
+      <button class="choice" data-op="mul">かけざん</button>
+      <button class="choice" data-op="div">わりざん</button>
+    </div>
+    <p class="label" style="margin-top:16px">レベル</p>
+    <div class="choices two" id="lvChoices">
+      <button class="choice" data-lv="1">レベル1</button>
+      <button class="choice" data-lv="2">レベル2</button>
+    </div>
+  </div>
+
+  <button id="startBtn">スタート</button>
+
+  <div class="panel">
+    <p class="label">じこベスト</p>
+    <table class="best-table" id="bestTable"></table>
+  </div>
+
+  <div class="row-btns">
+    <button class="sub-btn" id="soundBtn">効果音：オン</button>
+    <button class="sub-btn" onclick="location.href='/'">← 数学倉庫</button>
+  </div>
+  <button class="tiny-btn" id="resetBtn">きろくをけす</button>
+</section>
+
+<!-- 問題の画面 -->
+<section id="play" class="screen">
+  <div class="board-wrap">
+    <p class="board-title" id="boardTitle"></p>
+    <div class="board">
+      <table class="grid" id="grid"></table>
+      <div class="count hidden" id="count"></div>
+    </div>
+  </div>
+  <div class="side">
+    <div class="times">
+      <div class="timebox"><div class="cap">じかん</div><div class="v" id="timeNow">00:00</div></div>
+      <div class="goal"><div class="cap">もくひょう</div><div class="v" id="goal">--:--</div></div>
+    </div>
+    <div class="recent">
+      <table>
+        <thead><tr><th>ひづけ</th><th>じかん</th><th>まちがい</th></tr></thead>
+        <tbody id="recentBody"></tbody>
+      </table>
+    </div>
+    <div class="keypad" id="keypad">
+      <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+      <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+      <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+      <button data-k="0">0</button><button data-k="del" class="wide">けす</button>
+    </div>
+    <div class="play-foot">
+      <button class="tiny-btn" id="quitBtn">やめる</button>
+      <button class="tiny-btn" id="swapBtn">↔ 左右を入れ替える</button>
+    </div>
+  </div>
+</section>
+
+<!-- おわりの画面 -->
+<section id="result" class="screen">
+  <div class="panel result-card">
+    <div class="kind" id="resKind"></div>
+    <div class="big" id="resTime"></div>
+    <div class="miss" id="resMiss"></div>
+    <div class="newrec hidden" id="resNew">しんきろく！</div>
+    <div class="best" id="resBest"></div>
+  </div>
+  <button id="againBtn" style="font-size:24px;padding:14px;width:100%;max-width:640px;min-height:60px;background:#fff7a8;color:#333;">もう一回</button>
+  <div class="row-btns">
+    <button class="sub-btn" id="homeBtn">はじめの画面へ</button>
+    <button class="sub-btn" onclick="location.href='/'">← 数学倉庫</button>
+  </div>
+</section>
+
+<!-- 確認ダイアログ -->
+<div class="modal hidden" id="modal">
+  <div class="box">
+    <p id="modalMsg"></p>
+    <div class="btns">
+      <button id="modalNo">やめない</button>
+      <button class="yes" id="modalYes">はい</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* ---------- 定数 ---------- */
+const OPS = { add: 'たしざん', sub: 'ひきざん', mul: 'かけざん', div: 'わりざん' };
+const SYM = { add: '+', sub: '−', mul: '×', div: '÷' };
+const REC_KEY = 'hyakumasu-keisan-records';
+const SET_KEY = 'hyakumasu-keisan-settings';
+
+/* ---------- 保存（localStorage） ---------- */
+function loadJSON(key, fallback) {
+  try {
+    const s = localStorage.getItem(key);
+    return s ? JSON.parse(s) : fallback;
+  } catch (e) { return fallback; }
+}
+function saveJSON(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* 保存できなくても続ける */ }
+}
+let records = loadJSON(REC_KEY, {});           // { "add1": { best: {ms,miss,date}, recent: [...] } }
+if (!records || typeof records !== 'object') records = {};
+let settings = Object.assign({ sound: true, swap: false, op: 'add', lv: 1 }, loadJSON(SET_KEY, {}));
+
+/* ---------- 問題づくり ---------- */
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function range(a, b) { const r = []; for (let i = a; i <= b; i++) r.push(i); return r; }
+function randInt(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+// a〜b の数から10個（足りなければ1つ重ねる）
+function tenFrom(a, b) {
+  const base = shuffle(range(a, b));
+  if (base.length >= 10) return base.slice(0, 10);
+  const extra = [];
+  while (base.length + extra.length < 10) extra.push(randInt(a, b));
+  return shuffle(base.concat(extra));
+}
+
+// 問題を作る。cells[r][c] = { q: マスに出す数（わりざんのみ）, ans: 答え }
+function makeProblem(op, lv) {
+  const p = { op, lv, top: null, left: null, cells: [] };
+  if (op === 'div') {
+    p.left = tenFrom(1, 9);
+    for (let r = 0; r < 10; r++) {
+      const qs = lv === 1 ? shuffle(range(0, 9)) : shuffle(range(10, 19));
+      p.cells.push(qs.map(q => ({ q: p.left[r] * q, ans: q })));
+    }
+    return p;
+  }
+  p.left = shuffle(range(0, 9));
+  if (op === 'add') p.top = lv === 1 ? shuffle(range(0, 9)) : shuffle(range(10, 19));
+  if (op === 'sub') p.top = lv === 1 ? shuffle(range(10, 19)) : shuffle(range(10, 99)).slice(0, 10);
+  if (op === 'mul') p.top = lv === 1 ? shuffle(range(0, 9)) : tenFrom(11, 19);
+  for (let r = 0; r < 10; r++) {
+    p.cells.push(p.top.map(t => {
+      const l = p.left[r];
+      const ans = op === 'add' ? t + l : op === 'sub' ? t - l : t * l;
+      return { q: null, ans };
+    }));
+  }
+  return p;
+}
+
+/* ---------- 時間の表示 ---------- */
+function fmt(ms) {
+  if (ms == null) return '--:--';
+  const s = Math.floor(ms / 1000);
+  return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+}
+function today() {
+  const d = new Date();
+  return d.getFullYear() + '年' + String(d.getMonth() + 1).padStart(2, '0') + '月' + String(d.getDate()).padStart(2, '0') + '日';
+}
+function shortDate(iso) {
+  const d = new Date(iso);
+  return isNaN(d) ? '' : (d.getMonth() + 1) + '/' + d.getDate();
+}
+
+/* ---------- 効果音 ---------- */
+let audio = null;
+function initAudio() {
+  if (audio) return;
+  try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audio = null; }
+}
+function tone(freq, start, dur, type, vol) {
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, audio.currentTime + start);
+  g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + start + dur);
+  o.connect(g); g.connect(audio.destination);
+  o.start(audio.currentTime + start); o.stop(audio.currentTime + start + dur + 0.02);
+}
+function playSound(kind) {
+  if (!settings.sound || !audio) return;
+  try {
+    if (audio.state === 'suspended') audio.resume();
+    if (kind === 'wrong') tone(140, 0, 0.18, 'square', 0.15);
+    if (kind === 'finish') [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.25, 'triangle', 0.2));
+  } catch (e) { /* 音が出なくても続ける */ }
+}
+document.addEventListener('pointerdown', initAudio, { once: false, capture: true });
+document.addEventListener('keydown', initAudio, { capture: true });
+
+/* ---------- 画面切り替え ---------- */
+const $ = id => document.getElementById(id);
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('show', s.id === id));
+  window.scrollTo(0, 0);
+}
+
+/* ---------- はじめの画面 ---------- */
+function renderHome() {
+  document.querySelectorAll('#opChoices .choice').forEach(b => b.classList.toggle('sel', b.dataset.op === settings.op));
+  document.querySelectorAll('#lvChoices .choice').forEach(b => b.classList.toggle('sel', Number(b.dataset.lv) === settings.lv));
+  $('soundBtn').textContent = '効果音：' + (settings.sound ? 'オン' : 'オフ');
+  let html = '<tr><th></th><th>レベル1</th><th>レベル2</th></tr>';
+  for (const op of Object.keys(OPS)) {
+    html += '<tr><td>' + OPS[op] + '</td>';
+    for (const lv of [1, 2]) {
+      const b = records[op + lv] && records[op + lv].best;
+      html += '<td class="t">' + fmt(b ? b.ms : null) + '</td>';
+    }
+    html += '</tr>';
+  }
+  $('bestTable').innerHTML = html;
+}
+document.querySelectorAll('#opChoices .choice').forEach(b => b.addEventListener('click', () => {
+  settings.op = b.dataset.op; saveJSON(SET_KEY, settings); renderHome();
+}));
+document.querySelectorAll('#lvChoices .choice').forEach(b => b.addEventListener('click', () => {
+  settings.lv = Number(b.dataset.lv); saveJSON(SET_KEY, settings); renderHome();
+}));
+$('soundBtn').addEventListener('click', () => {
+  settings.sound = !settings.sound; saveJSON(SET_KEY, settings); renderHome();
+});
+$('resetBtn').addEventListener('click', () => {
+  confirmBox('きろくを全部けしますか？<br>（もとにもどせません）', () => {
+    records = {}; saveJSON(REC_KEY, records); renderHome();
+  });
+});
+$('startBtn').addEventListener('click', startGame);
+
+/* ---------- 確認ダイアログ ---------- */
+let modalYes = null;
+function confirmBox(msg, onYes) {
+  $('modalMsg').innerHTML = msg;
+  modalYes = onYes;
+  $('modal').classList.remove('hidden');
+}
+$('modalNo').addEventListener('click', () => { $('modal').classList.add('hidden'); modalYes = null; });
+$('modalYes').addEventListener('click', () => {
+  $('modal').classList.add('hidden');
+  const f = modalYes; modalYes = null; if (f) f();
+});
+
+/* ---------- 問題の画面 ---------- */
+const game = {
+  p: null, row: 0, col: 0, buf: '', miss: 0,
+  state: 'idle',        // idle / count / play / done
+  startAt: 0, timer: null, countTimer: null, wrongShown: false,
+};
+
+function key() { return settings.op + settings.lv; }
+
+function renderGrid(reveal) {
+  const p = game.p, isDiv = p.op === 'div';
+  let html = '';
+  if (!isDiv) {
+    html += '<tr><td class="hd corner">' + SYM[p.op] + '</td>';
+    for (let c = 0; c < 10; c++) html += '<td class="hd" id="top' + c + '">' + (reveal ? p.top[c] : '') + '</td>';
+    html += '</tr>';
+  }
+  for (let r = 0; r < 10; r++) {
+    html += '<tr><td class="hd" id="left' + r + '">' + (reveal ? p.left[r] : '') + '</td>';
+    for (let c = 0; c < 10; c++) {
+      const q = isDiv ? '<span class="q">' + (reveal ? p.cells[r][c].q : '&nbsp;') + '</span>' : '';
+      html += '<td id="c' + r + '_' + c + '"' + (isDiv ? ' class="div"' : '') + '>' + q + '<span class="a"></span></td>';
+    }
+    html += '</tr>';
+  }
+  $('grid').innerHTML = html;
+}
+
+function cellEl(r, c) { return $('c' + r + '_' + c); }
+
+function markCurrent() {
+  document.querySelectorAll('#grid .hl, #grid .cur').forEach(e => e.classList.remove('hl', 'cur'));
+  if (game.state !== 'play') return;
+  const { row, col } = game;
+  cellEl(row, col).classList.add('cur');
+  const l = $('left' + row); if (l) l.classList.add('hl');
+  const t = $('top' + col); if (t) t.classList.add('hl');
+}
+
+function renderRecent() {
+  const rec = records[key()];
+  const list = (rec && rec.recent) || [];
+  let html = '';
+  for (let i = 0; i < 3; i++) {
+    const x = list[i];
+    html += x ? '<tr><td>' + shortDate(x.date) + '</td><td>' + fmt(x.ms) + '</td><td>' + x.miss + '</td></tr>'
+              : '<tr><td>&nbsp;</td><td></td><td></td></tr>';
+  }
+  $('recentBody').innerHTML = html;
+  const best = rec && rec.best;
+  $('goal').textContent = fmt(best ? best.ms : null);
+}
+
+function startGame() {
+  clearInterval(game.timer); clearInterval(game.countTimer);
+  game.p = makeProblem(settings.op, settings.lv);
+  game.row = 0; game.col = 0; game.buf = ''; game.miss = 0; game.wrongShown = false;
+  game.state = 'count';
+  $('boardTitle').textContent = today() + ' ' + OPS[settings.op] + settings.lv;
+  $('timeNow').textContent = '00:00';
+  renderGrid(false);
+  renderRecent();
+  show('play');
+  let n = 3;
+  const cnt = $('count');
+  cnt.textContent = n; cnt.classList.remove('hidden');
+  game.countTimer = setInterval(() => {
+    n--;
+    if (n > 0) { cnt.textContent = n; return; }
+    clearInterval(game.countTimer);
+    cnt.classList.add('hidden');
+    renderGrid(true);
+    game.state = 'play';
+    game.startAt = performance.now();
+    game.timer = setInterval(() => { $('timeNow').textContent = fmt(performance.now() - game.startAt); }, 200);
+    markCurrent();
+  }, 800);
+}
+
+function showBuf() {
+  const a = cellEl(game.row, game.col).querySelector('.a');
+  a.innerHTML = game.wrongShown && game.buf === '' ? '<span class="x">×</span>' : '<span class="typing">' + game.buf + '</span>';
+}
+
+function inputDigit(d) {
+  if (game.state !== 'play') return;
+  game.wrongShown = false;
+  game.buf += d;
+  const ans = game.p.cells[game.row][game.col].ans;
+  if (game.buf.length < String(ans).length) { showBuf(); return; }
+  if (Number(game.buf) === ans) {
+    cellEl(game.row, game.col).querySelector('.a').textContent = ans;
+    game.buf = '';
+    game.col++;
+    if (game.col >= 10) { game.col = 0; game.row++; }
+    if (game.row >= 10) { finish(); return; }
+    markCurrent();
+  } else {
+    game.miss++;
+    game.buf = '';
+    game.wrongShown = true;
+    showBuf();
+    playSound('wrong');
+  }
+}
+
+function inputDel() {
+  if (game.state !== 'play') return;
+  game.buf = ''; game.wrongShown = false;
+  showBuf();
+}
+
+function finish() {
+  const ms = performance.now() - game.startAt;
+  clearInterval(game.timer);
+  game.state = 'done';
+  markCurrent();
+  $('timeNow').textContent = fmt(ms);
+  const k = key();
+  const rec = records[k] || { best: null, recent: [] };
+  const entry = { ms: Math.round(ms), miss: game.miss, date: new Date().toISOString() };
+  const isNew = !rec.best || entry.ms < rec.best.ms;
+  if (isNew) rec.best = entry;
+  rec.recent = [entry].concat(rec.recent || []).slice(0, 3);
+  records[k] = rec;
+  saveJSON(REC_KEY, records);
+  playSound('finish');
+
+  $('resKind').textContent = OPS[settings.op] + settings.lv;
+  $('resTime').textContent = fmt(ms);
+  $('resMiss').textContent = 'まちがえた数：' + game.miss;
+  $('resNew').classList.toggle('hidden', !isNew);
+  $('resBest').textContent = 'じこベスト：' + fmt(rec.best.ms);
+  setTimeout(() => show('result'), 600);
+}
+
+// 画面のボタン（押した瞬間に反応させる）
+$('keypad').addEventListener('pointerdown', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  e.preventDefault();
+  b.classList.add('pressed');
+  setTimeout(() => b.classList.remove('pressed'), 90);
+  if (b.dataset.k === 'del') inputDel(); else inputDigit(b.dataset.k);
+});
+$('keypad').addEventListener('click', e => e.preventDefault());
+
+// キーボード（テンキー・全角数字にも対応）
+document.addEventListener('keydown', e => {
+  if (!$('play').classList.contains('show') || !$('modal').classList.contains('hidden')) return;
+  let d = null;
+  if (/^[0-9]$/.test(e.key)) d = e.key;
+  else if (/^[０-９]$/.test(e.key)) d = String(e.key.charCodeAt(0) - 0xFF10);
+  else { const m = /^(?:Digit|Numpad)([0-9])$/.exec(e.code || ''); if (m && (e.key === 'Process' || e.key === 'Unidentified')) d = m[1]; }
+  if (d !== null) { e.preventDefault(); if (!e.repeat) inputDigit(d); return; }
+  if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); inputDel(); }
+});
+
+$('quitBtn').addEventListener('click', () => {
+  confirmBox('やめますか？<br>（きろくはのこりません）', () => {
+    clearInterval(game.timer); clearInterval(game.countTimer);
+    game.state = 'idle';
+    $('count').classList.add('hidden');
+    renderHome(); show('home');
+  });
+});
+$('swapBtn').addEventListener('click', () => {
+  settings.swap = !settings.swap; saveJSON(SET_KEY, settings);
+  document.body.classList.toggle('swap', settings.swap);
+});
+
+/* ---------- おわりの画面 ---------- */
+$('againBtn').addEventListener('click', startGame);
+$('homeBtn').addEventListener('click', () => { renderHome(); show('home'); });
+
+/* ---------- 起動 ---------- */
+if (!OPS[settings.op]) settings.op = 'add';
+if (settings.lv !== 1 && settings.lv !== 2) settings.lv = 1;
+document.body.classList.toggle('swap', !!settings.swap);
+renderHome();
+
+// テスト用
+window.__hyaku = { makeProblem, game, inputDigit };
+</script>
+</body>
+</html>
