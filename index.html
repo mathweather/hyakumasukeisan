@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>百マス計算</title>
+<title>百マス計算｜たし算・ひき算・かけ算・わり算のタイム計測</title>
+<meta name="description" content="百マス計算を画面で解いて、タイムを計測できるアプリ。たし算・ひき算・かけ算・わり算とレベルを選べ、自己ベストと目標タイムが記録されます。授業の帯学習や家庭学習に。">
 <style>
   :root {
     --bg: #e9b8c8;
@@ -160,6 +161,18 @@
     .choice { font-size: 18px; }
     .choices { grid-template-columns: repeat(2, 1fr); }
   }
+  /* このアプリについて（最初の画面だけ） */
+  .about-app { width: 100%; max-width: 640px; margin: 16px auto 0; text-align: left; color: inherit;
+    border: 1px solid rgba(128,128,128,.45); border-radius: 12px; background: rgba(128,128,128,.10); }
+  .about-app summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px;
+    padding: 10px 14px; font-weight: bold; font-size: 16px; list-style: none; }
+  .about-app summary::-webkit-details-marker { display: none; }
+  .about-app summary::before { content: "▶"; font-size: .8em; transition: transform .15s; }
+  .about-app[open] summary::before { transform: rotate(90deg); }
+  .about-app summary:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; border-radius: 12px; }
+  .about-app dl { margin: 0; padding: 0 16px 14px; font-size: 15px; line-height: 1.7; }
+  .about-app dt { margin: 8px 0 0; font-weight: bold; }
+  .about-app dd { margin: 2px 0 0; padding: 0; }
 </style>
 </head>
 <body>
@@ -195,6 +208,14 @@
     <button class="sub-btn" onclick="location.href='/'">← 数学倉庫</button>
   </div>
   <button class="tiny-btn" id="resetBtn">きろくをけす</button>
+    <details class="about-app">
+      <summary>このアプリについて</summary>
+      <dl>
+        <dt>どんなアプリ？</dt><dd>たて10・よこ10の百マス計算を画面で解き、かかった時間を計測するアプリです。</dd>
+        <dt>使い方</dt><dd>計算の種類とレベルを選んでスタート。数字ボタンで答えを入れ、自己ベストの更新をめざします。</dd>
+        <dt>授業での使い方の例</dt><dd>毎日の帯学習として続け、タイムの伸びで成長を実感させるのに。</dd>
+      </dl>
+    </details>
 </section>
 
 <!-- 問題の画面 -->
